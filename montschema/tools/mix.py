@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """MontSchema sound: the voice over an original music bed that never stops, a few soft SFX, a music-only end card, -14 LUFS.
-  mix.py --voice vo.wav --out mix.wav --id <episode-slug> [--mood curious] [--tail 2.5] [--events sfx.json] [--music-level 0.45] [--new-music]
+  mix.py --voice vo.wav --out mix.wav --id <episode-slug> [--mood curious] [--tail 2.5] [--events sfx.json] [--music-level 0.35] [--new-music]
 
 What good explainers in this format do (measured): a soft bed runs under the whole film and is never silent (LRA about 2), the voice sits
-15+ dB above it. Our default is quieter (--music-level 0.45, the voice about 21-26 dB over the bed).
+15+ dB above it. Our default is quieter (--music-level 0.35, the voice about 24-28 dB over the bed and 20+ in pauses).
  The music lifts a little in pauses and comes up for the music-only end card. One piece per video:
 musicbed.pick registers it under --id, so a re-mix keeps the same piece and a new video gets a different one.
 sfx.json (optional): [{"t": 12.4, "k": "pop"}, ...]; k = pop | tick | whoosh | thud. Keep SFX rare and quiet: only on
@@ -19,7 +19,7 @@ SR = musicbed.SR
 ap = argparse.ArgumentParser()
 ap.add_argument('--voice', required=True); ap.add_argument('--out', required=True); ap.add_argument('--id', required=True)
 ap.add_argument('--mood', default='curious'); ap.add_argument('--tail', type=float, default=2.5); ap.add_argument('--events')
-ap.add_argument('--music-level', type=float, default=0.45); ap.add_argument('--new-music', action='store_true'); ap.add_argument('--seed', type=int)
+ap.add_argument('--music-level', type=float, default=0.35); ap.add_argument('--new-music', action='store_true'); ap.add_argument('--seed', type=int)
 a = ap.parse_args()
 if a.mood not in soundpack.MOODS: sys.exit('moods: ' + ', '.join(soundpack.MOODS))
 M = soundpack.MOODS[a.mood]
@@ -45,10 +45,11 @@ d = musicbed.design(1000 + list(soundpack.MOODS).index(a.mood), a.mood, M)   # F
 print(f"music: {a.id} -> {d.get('keyname')} {d.get('bpm'):.0f} bpm, {d.get('prog', d.get('progression', ''))}")
 bed = musicbed.render(d, M, dur, duck)[:N]
 bed = np.pad(bed, (0, max(0, N - len(bed))))
-# level: under the voice 0.05, in pauses +0.12, end card 0.5 with a 2.5 s fade at the very end (never silent before it)
-lvl = (0.05 + 0.12 * (1 - duck)) * a.music_level
+# level: under the voice 0.05, in pauses only +0.035 (a big swell in every pause reads as loud music), end card 0.25,
+# a 2.5 s fade at the very end (never silent before it)
+lvl = (0.05 + 0.035 * (1 - duck)) * a.music_level
 tail0 = int(vdur * SR); ramp = np.clip((np.arange(N) - tail0) / (0.8 * SR), 0, 1)
-lvl = lvl * (1 - ramp) + 0.5 * a.music_level * ramp
+lvl = lvl * (1 - ramp) + 0.25 * a.music_level * ramp
 fade = np.clip((N - np.arange(N)) / (2.5 * SR), 0, 1)
 music = bed / (np.abs(bed).max() + 1e-6) * lvl * fade * 1.6
 
@@ -79,4 +80,6 @@ def lufs(p):
 af = f"volume={-14 - lufs(tmp):.2f}dB,alimiter=limit=0.86:attack=2:release=60:level=disabled"
 subprocess.run(['ffmpeg', '-y', '-v', 'error', '-i', tmp, '-af', af, '-ar', str(SR), a.out], check=True); os.remove(tmp)
 vb = 20 * np.log10((np.sqrt(np.mean(v[sp] ** 2)) + 1e-9) / (np.sqrt(np.mean(music[sp] ** 2)) + 1e-9))
-print(f'wrote {a.out}: {lufs(a.out):.1f} LUFS, {dur:.1f} s, voice {vb:.0f} dB over the bed (want 20+)')
+ps = ~held; ps[tail0:] = False
+pb = 20 * np.log10((np.sqrt(np.mean(v[sp] ** 2)) + 1e-9) / (np.sqrt(np.mean(music[ps] ** 2)) + 1e-9)) if ps.any() else vb
+print(f'wrote {a.out}: {lufs(a.out):.1f} LUFS, {dur:.1f} s, voice {vb:.0f} dB over the bed, {pb:.0f} dB over it in pauses (want 20+ and 15+)')
