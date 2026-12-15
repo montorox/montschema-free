@@ -1,0 +1,6 @@
+Type "see you at the" on your phone, and before your thumb moves, three words are already waiting. Not random words. Guesses. Here is how your keyboard picks them.
+Step one: it splits what you typed into small pieces, called tokens. See. You. At. The.
+Step two: it looks back at those pieces and asks which ones matter most for the next word. "At" matters a lot. "See" matters a little.
+Step three: it scores every word it knows. "Office" gets thirty-one percent. "Party" gets twelve. "Gym" gets eight. Then it shows you the top three.
+And if you pick "gym"... it remembers. Tomorrow, "gym" climbs to the top.
+Your keyboard isn't reading your mind. It's counting your habits.
