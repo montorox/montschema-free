@@ -63,6 +63,9 @@ SFX = {
     'tick': lambda: (lambda n: filt(noise(n), 'bandpass', (1800, 6500)) * env(n, .0005, .006))(int(.03 * SR)),
     'whoosh': lambda: (lambda n: filt(noise(n), 'bandpass', (500, 3500)) * np.sin(np.linspace(0, np.pi, n)) ** 2 * .5)(int(.4 * SR)),
     'thud': lambda: (lambda n: np.tanh(2 * sine(120 * np.exp(-np.arange(n) / SR * 9) + 45, n) * env(n, .001, .09)))(int(.3 * SR)),
+    # record scratch (comedy stinger): a pitch that whips down then up, with grit, ~0.4 s
+    'scratch': lambda: (lambda n: np.tanh(3 * (sine(np.interp(np.arange(n), [0, n * .45, n], [1400, 160, 900]), n) * .6
+                         + filt(noise(n), 'bandpass', (700, 4200)) * .5)) * env(n, .002, .12) * .9)(int(.42 * SR)),
 }
 fx = np.zeros(N)
 if a.events:
